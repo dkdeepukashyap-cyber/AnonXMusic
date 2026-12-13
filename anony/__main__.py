@@ -3,13 +3,26 @@
 # This file is part of AnonXMusic
 
 
+import os
 import asyncio
 import signal
 import importlib
+from threading import Thread
+from flask import Flask
 
 from anony import (anon, app, config, db, logger,
                    stop, thumb, userbot, yt)
 from anony.plugins import all_modules
+
+web_app = Flask(__name__)
+
+@web_app.route("/")
+def home():
+    return "AnonXMusic Bot is running!"
+
+def run_web():
+    port = int(os.environ.get("PORT", 8080))
+    web_app.run(host="0.0.0.0", port=port)
 
 
 async def idle():
@@ -29,6 +42,7 @@ async def idle():
     await stop_event.wait()
 
 async def main():
+    Thread(target=run_web, daemon=True).start()
     await db.connect()
     await app.boot()
     await userbot.boot()
@@ -58,3 +72,4 @@ if __name__ == "__main__":
         pass
     except Exception as ex:
         raise SystemExit(ex)
+      
