@@ -136,10 +136,9 @@ class YouTube:
             "logger": DummyLogger(),
             "nocheckcertificate": True,
             "cookiefile": cookie,
-            "remote_components": ["ejs:github"],
             "extractor_args": {
                 "youtube": {
-                    "player_client": ["android_vr", "ios", "web_creator", "mweb"],
+                    "player_client": ["mweb", "web_creator", "web"],
                 }
             },
         }
@@ -166,4 +165,4 @@ class YouTube:
             return filename if Path(filename).exists() else None
 
         return await asyncio.to_thread(_download)
-        
+                    
