@@ -137,6 +137,11 @@ class YouTube:
             "nocheckcertificate": True,
             "cookiefile": cookie,
             "remote_components": ["ejs:github"],
+            "extractor_args": {
+                "youtube": {
+                    "player_client": ["android_vr", "ios", "web_creator", "mweb"],
+                }
+            },
         }
 
         if video:
