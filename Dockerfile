@@ -22,4 +22,3 @@ RUN uv sync
 COPY . .
 
 CMD ["bash", "start"]
-
