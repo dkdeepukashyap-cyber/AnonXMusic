@@ -1,8 +1,3 @@
-# Copyright (c) 2025 AnonymousX1025
-# Licensed under the MIT License.
-# This file is part of AnonXMusic
-
-
 import os
 import re
 import yt_dlp
@@ -11,7 +6,7 @@ import asyncio
 import aiohttp
 from pathlib import Path
 
-from py_yt import Playlist, VideosSearch
+from py_yt import VideosSearch, Playlist
 
 from anony import logger
 from anony.helpers import Track, utils
@@ -22,10 +17,11 @@ class DummyLogger:
         pass
 
     def warning(self, msg):
-        pass
+        logger.warning(f"[yt-dlp] {msg}")
 
     def error(self, msg):
-        pass
+        logger.error(f"[yt-dlp] {msg}")
+
 
 class YouTube:
     def __init__(self):
@@ -41,25 +37,26 @@ class YouTube:
         )
         self.iregex = re.compile(
             r"https?://(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)"
-            r"(?!/(watch\?v=[A-Za-z0-9_-]{11}|shorts/[A-Za-z0-9_-]{11}"
+            r"(?:/(?:watch\?v=[A-Za-z0-9_-]{11}|shorts/[A-Za-z0-9_-]{11}"
             r"|playlist\?list=PL[A-Za-z0-9_-]+|[A-Za-z0-9_-]{11}))\S*"
         )
 
     def get_cookies(self):
         if not self.checked:
-            for file in os.listdir(self.cookie_dir):
-                if file.endswith(".txt"):
-                    self.cookies.append(f"{self.cookie_dir}/{file}")
+            if os.path.exists(self.cookie_dir):
+                for file in os.listdir(self.cookie_dir):
+                    if file.endswith(".txt"):
+                        self.cookies.append(f"{self.cookie_dir}/{file}")
             self.checked = True
         if not self.cookies:
             if not self.warned:
                 self.warned = True
-                logger.warning("Cookies are missing; downloads might fail.")
+                logger.warning("Cookies are missing, downloads might fail.")
             return None
         return random.choice(self.cookies)
 
     async def save_cookies(self, urls: list[str]) -> None:
-        logger.info("Saving cookies from urls...")
+        logger.info("Saving cookies from url...")
         async with aiohttp.ClientSession() as session:
             for url in urls:
                 name = url.split("/")[-1]
@@ -73,7 +70,7 @@ class YouTube:
     def valid(self, url: str) -> bool:
         return bool(re.match(self.regex, url))
 
-    def invalid(self, url: str) -> bool:
+    def url(self, url: str) -> bool:
         return bool(re.match(self.iregex, url))
 
     async def search(self, query: str, m_id: int, video: bool = False) -> Track | None:
@@ -109,7 +106,7 @@ class YouTube:
                     duration=data.get("duration"),
                     duration_sec=utils.to_seconds(data.get("duration")),
                     title=data.get("title")[:25],
-                    thumbnail=data.get("thumbnails")[-1].get("url").split("?")[0],
+                    thumbnail=data.get("thumbnails", [{}])[-1].get("url").split("?")[0],
                     url=data.get("link").split("&list=")[0],
                     user=user,
                     view_count="",
@@ -122,7 +119,7 @@ class YouTube:
 
     async def download(self, video_id: str, video: bool = False) -> str | None:
         url = self.base + video_id
-        ext = "mp4" if video else "webm"
+        ext = "mp4" if video else "m4a"
         filename = f"downloads/{video_id}.{ext}"
 
         if Path(filename).exists():
@@ -130,7 +127,7 @@ class YouTube:
 
         cookie = self.get_cookies()
         base_opts = {
-            "outtmpl": "downloads/%(id)s.%(ext)s",
+            "outtmpl": f"downloads/%(id)s.{ext}",
             "quiet": True,
             "noplaylist": True,
             "geo_bypass": True,
@@ -151,18 +148,17 @@ class YouTube:
         else:
             ydl_opts = {
                 **base_opts,
-                "format": "bestaudio[ext=webm][acodec=opus]",
+                "format": "bestaudio[ext=m4a]/bestaudio/best",
             }
 
         def _download():
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 try:
                     ydl.download([url])
-                except (yt_dlp.utils.DownloadError, yt_dlp.utils.ExtractorError):
-                    return None
                 except Exception as ex:
-                    logger.warning("Download failed: %s", ex)
+                    logger.error(f"Download failed for {video_id}: {ex}")
                     return None
-            return filename
+            return filename if Path(filename).exists() else None
 
         return await asyncio.to_thread(_download)
+        
